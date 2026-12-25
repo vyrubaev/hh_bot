@@ -35,7 +35,7 @@ if not TG_BOT_TOKEN or not TG_CHAT_ID:
 SEARCH_QUERIES = [
     "(Linux OR Proxmox OR MikroTik) AND (администратор OR DevOps OR поддержка)",
     "(ESP32 OR KiCad OR ПЛИС OR FPGA) AND инженер",
-    "L2 OR L3 поддержка удаленно",
+    "(L2 OR L3) AND поддержка",
 ]
 
 EXCLUDE_WORDS = ["менеджер по продажам", "стажер", "преподаватель", "курьер"]
@@ -101,9 +101,13 @@ def check_new_vacancies(state):
 
     for query in SEARCH_QUERIES:
         params = {
-            "text": query,
-            "order_by": "publication_time",
-            "items_on_page": 20,
+          "text": query,
+          "schedule": "remote",  # Фильтр графика: удаленная работа
+          "work_format": (
+              "REMOTE"
+          ),  # Актуальный фильтр формата работы на hh.ru
+          "order_by": "publication_time",
+          "items_on_page": 20,
         }
         try:
             resp = requests.get(HH_RSS_URL, params=params, headers=headers, timeout=15)
