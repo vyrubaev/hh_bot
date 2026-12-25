@@ -1,0 +1,16 @@
+# Секреты и окружение
+.env
+hh_cookies.json
+cookie_header.txt
+
+# Состояние и логи
+state.json
+*.log
+
+# Виртуальное окружение и кэш Python
+venv/
+__pycache__/
+*.pyc
+
+# Резервные копии и временные файлы
+*.bak
