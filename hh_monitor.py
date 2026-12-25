@@ -3,20 +3,23 @@ import os
 import socket
 import time
 import xml.etree.ElementTree as ET
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
-import urllib3.util.connection as urllib3_cn
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
+import requests
+from requests.adapters import HTTPAdapter
+import urllib3.util.connection as urllib3_cn
+from urllib3.util.retry import Retry
 
 # Загружаем переменные из файла .env рядом со скриптом
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
+
 # Принудительно используем только IPv4 для стабильной работы с Telegram API
 def allowed_gai_family():
     return socket.AF_INET
+
+
 urllib3_cn.allowed_gai_family = allowed_gai_family
 
 # --- КОНФИГУРАЦИЯ ИЗ ОКРУЖЕНИЯ ---
@@ -29,9 +32,9 @@ if not TG_BOT_TOKEN or not TG_CHAT_ID:
 
 # --- НАСТРОЙКИ ПОИСКА (не являются секретами) ---
 SEARCH_QUERIES = [
-    '(Linux OR Proxmox OR MikroTik) AND (администратор OR DevOps OR поддержка)',
-    '(ESP32 OR KiCad OR ПЛИС OR FPGA) AND инженер',
-    'L2 OR L3 поддержка удаленно'
+    "(Linux OR Proxmox OR MikroTik) AND (администратор OR DevOps OR поддержка)",
+    "(ESP32 OR KiCad OR ПЛИС OR FPGA) AND инженер",
+    "L2 OR L3 поддержка удаленно",
 ]
 
 EXCLUDE_WORDS = ["менеджер по продажам", "стажер", "преподаватель", "курьер"]
@@ -43,20 +46,28 @@ TG_API_BASE = "https://api." + "telegram.org/bot"
 HH_SITE_BASE = "https://" + "hh.ru"
 HH_RSS_URL = HH_SITE_BASE + "/search/vacancy/rss"
 
+tg_session = requests.Session()
+retries = Retry(
+    total=3,
+    backoff_factor=1.5,
+    status_forcelist=[429, 500, 502, 503, 504],
+    allowed_methods=["POST"],
+)
+tg_session.mount("https://", HTTPAdapter(max_retries=retries))
+
+
 def load_state():
     if os.path.exists(STATE_FILE):
         with open(STATE_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
     return {"seen_ids": [], "last_bump": 0, "initialized": False}
 
+
 def save_state(state):
     state["seen_ids"] = state["seen_ids"][-1000:]
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
 
-tg_session = requests.Session()
-retries = Retry(total=3, backoff_factor=1.5, status_forcelist=[429, 500, 502, 503, 504], allowed_methods=["POST"])
-tg_session.mount("https://", HTTPAdapter(max_retries=retries))
 
 def send_telegram(text):
     url = f"{TG_API_BASE}{TG_BOT_TOKEN}/sendMessage"
@@ -64,7 +75,7 @@ def send_telegram(text):
         "chat_id": TG_CHAT_ID,
         "text": text,
         "parse_mode": "HTML",
-        "disable_web_page_preview": True
+        "disable_web_page_preview": True,
     }
     try:
         resp = tg_session.post(url, json=payload, timeout=15)
@@ -76,9 +87,13 @@ def send_telegram(text):
         print(f"Ошибка отправки в TG: {e}")
         return False
 
+
 def check_new_vacancies(state):
     headers = {
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        "User-Agent": (
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        )
     }
     is_first_run = not state.get("initialized", False)
     new_count = 0
@@ -87,7 +102,7 @@ def check_new_vacancies(state):
         params = {
             "text": query,
             "order_by": "publication_time",
-            "items_on_page": 20
+            "items_on_page": 20,
         }
         try:
             resp = requests.get(HH_RSS_URL, params=params, headers=headers, timeout=15)
@@ -132,6 +147,7 @@ def check_new_vacancies(state):
     else:
         print(f"Проверка вакансий завершена. Новых: {new_count}")
 
+
 def normalize_cookies(raw_cookies):
     valid_same_site = {"Strict", "Lax", "None"}
     cleaned = []
@@ -156,6 +172,7 @@ def normalize_cookies(raw_cookies):
         cleaned.append(cookie)
     return cleaned
 
+
 def bump_resumes(state):
     if not RESUME_IDS:
         return
@@ -173,7 +190,10 @@ def bump_resumes(state):
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
             locale="ru-RU",
-            user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            user_agent=(
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
         )
         with open(COOKIES_FILE, "r", encoding="utf-8") as f:
             raw_cookies = json.load(f)
@@ -186,7 +206,11 @@ def bump_resumes(state):
             try:
                 page.goto(f"{HH_SITE_BASE}/resume/{r_id}", wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_timeout(3000)
-                btn = page.locator("[data-qa*='update'], button:has-text('Поднять в поиске'), button:has-text('Update'), a:has-text('Поднять в поиске'), a:has-text('Update')").first
+                selector = (
+                    "[data-qa*='update'], button:has-text('Поднять в поиске'), "
+                    "button:has-text('Update'), a:has-text('Поднять в поиске'), a:has-text('Update')"
+                )
+                btn = page.locator(selector).first
                 if btn.is_visible():
                     btn.click()
                     page.wait_for_timeout(2000)
@@ -204,6 +228,7 @@ def bump_resumes(state):
     if bumped:
         state["last_bump"] = now
         send_telegram(f"⬆️ Резюме подняты в поиске: {', '.join(bumped)}")
+
 
 if __name__ == "__main__":
     current_state = load_state()
