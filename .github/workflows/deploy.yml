@@ -6,6 +6,7 @@ on:
     paths:
       - 'hh_monitor.py'
       - 'requirements.txt'
+      - 'pyproject.toml'
       - '.github/workflows/deploy.yml'
 
 jobs:
