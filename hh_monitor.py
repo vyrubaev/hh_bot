@@ -3,11 +3,11 @@ import os
 import socket
 import time
 import xml.etree.ElementTree as ET
+import requests
+import urllib3.util.connection as urllib3_cn
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
-import requests
 from requests.adapters import HTTPAdapter
-import urllib3.util.connection as urllib3_cn
 from urllib3.util.retry import Retry
 
 # Загружаем переменные из файла .env рядом со скриптом
@@ -167,7 +167,7 @@ def normalize_cookies(raw_cookies):
             cookie["sameSite"] = "None"
         else:
             cookie["sameSite"] = "Lax"
-        if "expirationDate" in c and c["expirationDate"]:
+        if c.get("expirationDate"):
             cookie["expires"] = int(c["expirationDate"])
         cleaned.append(cookie)
     return cleaned
