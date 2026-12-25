@@ -3,6 +3,7 @@ import os
 import socket
 import time
 import xml.etree.ElementTree as ET
+
 import requests
 import urllib3.util.connection as urllib3_cn
 from dotenv import load_dotenv
