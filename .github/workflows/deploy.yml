@@ -1,0 +1,60 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'hh_monitor.py'
+      - 'requirements.txt'
+      - '.github/workflows/deploy.yml'
+
+jobs:
+  ci-check:
+    name: Lint & Syntax Check (Cloud)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install linter
+        run: pip install ruff
+
+      - name: Check syntax and lint
+        run: |
+          python -m py_compile hh_monitor.py
+          ruff check hh_monitor.py
+
+  cd-deploy:
+    name: Deploy to kilo-server
+    needs: ci-check
+    runs-on: self-hosted
+    steps:
+      - name: Pull latest changes & update dependencies
+        run: |
+          cd /home/kilo/hh_bot
+          git pull --ff-only
+          ./venv/bin/pip install -q -r requirements.txt
+
+      - name: Notify Telegram on successful deploy
+        run: |
+          cd /home/kilo/hh_bot
+          ./venv/bin/python -c '
+          import os, socket, requests, urllib3.util.connection as urllib3_cn
+          from dotenv import load_dotenv
+          urllib3_cn.allowed_gai_family = lambda: socket.AF_INET
+          load_dotenv(".env")
+          token = os.getenv("TG_BOT_TOKEN")
+          chat_id = os.getenv("TG_CHAT_ID")
+          tg_url = "https://api." + "telegram.org/bot" + str(token) + "/sendMessage"
+          if token and chat_id:
+              requests.post(
+                  tg_url,
+                  json={"chat_id": chat_id, "text": "CI/CD: Новая версия hh_bot успешно доставлена на kilo-server."},
+                  timeout=10
+              )
+          '
